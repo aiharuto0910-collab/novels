@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>落ちてくる — テトリス連載小説 全7回</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@300;400;700;900&family=Shippori+Mincho:wght@400;700&family=Zen+Old+Mincho&display=swap');
+
+  :root {
+    --bg: #080810;
+    --surface: #0E0E1A;
+    --border: rgba(255,255,255,0.06);
+    --white: #EEF0F8;
+    --muted: #8890A8;
+    --dim: #404458;
+    --cyan: #00C8D4;
+    --teal: #00A0AA;
+    --purple: #7040C8;
+    --red: #D43030;
+    --gold: #C8A030;
+    --amber: #E0C040;
+    --green: #30C870;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--white);
+    font-family: 'Noto Serif JP', serif;
+    overflow-x: hidden;
+  }
+
+  /* HERO */
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 5rem 2rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 50% at 50% 35%, rgba(0,200,212,0.15) 0%, transparent 65%),
+      radial-gradient(ellipse 40% 30% at 20% 80%, rgba(112,64,200,0.08) 0%, transparent 55%),
+      radial-gradient(ellipse 30% 25% at 85% 20%, rgba(212,48,48,0.06) 0%, transparent 50%),
+      var(--bg);
+  }
+
+  /* falling tetromino grid suggestion */
+  .hero::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,200,212,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,200,212,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  .hero-inner { position: relative; z-index: 1; }
+
+  /* animated tetromino blocks */
+  .tetro {
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    opacity: 0.12;
+    animation: fall linear infinite;
+  }
+  .tetro:nth-child(1)  { left: 8%;  background: var(--cyan);   width:16px; height:48px; animation-duration:8s;  animation-delay:0s; }
+  .tetro:nth-child(2)  { left: 18%; background: var(--purple); width:32px; height:32px; animation-duration:11s; animation-delay:2s; }
+  .tetro:nth-child(3)  { left: 32%; background: var(--red);    width:48px; height:16px; animation-duration:7s;  animation-delay:1s; }
+  .tetro:nth-child(4)  { left: 55%; background: var(--green);  width:16px; height:48px; animation-duration:9s;  animation-delay:3s; }
+  .tetro:nth-child(5)  { left: 72%; background: var(--amber);  width:32px; height:32px; animation-duration:12s; animation-delay:0.5s; }
+  .tetro:nth-child(6)  { left: 88%; background: var(--cyan);   width:48px; height:16px; animation-duration:6s;  animation-delay:4s; }
+
+  @keyframes fall {
+    from { transform: translateY(-80px); opacity: 0.12; }
+    to   { transform: translateY(110vh); opacity: 0; }
+  }
+
+  .hero-label {
+    font-family: 'Shippori Mincho', serif;
+    font-size: 0.62rem;
+    letter-spacing: 0.65em;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 2rem;
+    opacity: 0;
+    animation: rise 0.9s ease 0.3s forwards;
+  }
+
+  .hero-title {
+    font-family: 'Zen Old Mincho', serif;
+    font-size: clamp(4rem, 13vw, 9rem);
+    font-weight: 400;
+    line-height: 1;
+    color: var(--white);
+    text-shadow: 0 0 120px rgba(0,200,212,0.35), 0 4px 0 rgba(0,0,0,0.6);
+    opacity: 0;
+    animation: rise 1.1s ease 0.6s forwards;
+    margin-bottom: 0.3rem;
+    letter-spacing: 0.04em;
+  }
+
+  .hero-en {
+    font-family: 'Shippori Mincho', serif;
+    font-size: clamp(0.6rem, 1.6vw, 0.82rem);
+    letter-spacing: 0.65em;
+    color: var(--dim);
+    margin-bottom: 3rem;
+    opacity: 0;
+    animation: rise 0.9s ease 0.9s forwards;
+  }
+
+  .hero-rule {
+    width: 1px;
+    height: 50px;
+    background: linear-gradient(to bottom, var(--cyan), transparent);
+    margin: 0 auto 2.5rem;
+    opacity: 0;
+    animation: fade 0.8s ease 1.1s forwards;
+  }
+
+  .hero-copy {
+    font-size: clamp(0.88rem, 2.2vw, 1.05rem);
+    line-height: 2.4;
+    color: var(--muted);
+    max-width: 520px;
+    opacity: 0;
+    animation: rise 0.9s ease 1.3s forwards;
+  }
+  .hero-copy strong { color: var(--white); font-weight: 400; }
+
+  /* NAV */
+  .toc {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(8,8,16,0.97);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+    padding: 0.85rem 2rem;
+    display: flex;
+    gap: 0.3rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .toc::-webkit-scrollbar { display: none; }
+  .toc a {
+    font-family: 'Shippori Mincho', serif;
+    font-size: 0.6rem;
+    letter-spacing: 0.3em;
+    color: var(--dim);
+    text-decoration: none;
+    white-space: nowrap;
+    padding: 0.35rem 0.9rem;
+    border: 1px solid transparent;
+    transition: all 0.2s;
+  }
+  .toc a:hover { color: var(--cyan); border-color: rgba(0,200,212,0.25); }
+
+  /* EPISODE */
+  .ep {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 7rem 2rem 5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ep-label {
+    font-family: 'Shippori Mincho', serif;
+    font-size: 0.58rem;
+    letter-spacing: 0.55em;
+    color: var(--teal);
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+  .ep-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(to right, rgba(0,200,212,0.3), transparent);
+  }
+
+  .ep-title {
+    font-family: 'Zen Old Mincho', serif;
+    font-size: clamp(1.75rem, 4.5vw, 2.7rem);
+    line-height: 1.4;
+    color: var(--white);
+    margin-bottom: 0.6rem;
+  }
+
+  .ep-meta {
+    font-family: 'Shippori Mincho', serif;
+    font-size: 0.68rem;
+    color: var(--dim);
+    letter-spacing: 0.35em;
+    margin-bottom: 3.5rem;
+  }
+
+  .prose { font-size: 1.04rem; line-height: 2.3; color: #9898B8; }
+  .prose p { margin-bottom: 2.2rem; }
+
+  .prose .lead {
+    font-family: 'Zen Old Mincho', serif;
+    font-size: clamp(1.1rem, 2.8vw, 1.42rem);
+    color: var(--white);
+    line-height: 2.1;
+    border-left: 2px solid var(--cyan);
+    padding-left: 1.6rem;
+    margin-bottom: 3.5rem;
+  }
+
+  .final .prose .lead { border-left-color: var(--gold); }
+  .prose em { font-style: normal; color: var(--cyan); }
+  .prose em.r { color: var(--red); }
+  .prose em.g { color: var(--green); }
+  .prose em.p { color: var(--purple); }
+  .scene { text-align: center; color: var(--dim); letter-spacing: 1.2em; margin: 3rem 0; font-size: 0.75rem; }
+  .cont { font-size: 0.8rem; color: var(--dim); text-align: right; letter-spacing: 0.1em; padding-top: 1.2rem; border-top: 1px solid var(--border); }
+
+
+  footer { text-align: center; padding: 6rem 2rem; border-top: 1px solid var(--border); }
+  .fin { font-family: 'Zen Old Mincho', serif; font-size: 2.5rem; color: var(--cyan); letter-spacing: 0.5em; display: block; margin-bottom: 1.5rem; opacity: 0.6; }
+  .fin-sub { font-family: 'Shippori Mincho', serif; font-size: 0.62rem; color: var(--dim); letter-spacing: 0.4em; line-height: 2.2; }
+
+  @keyframes rise { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+  @keyframes fade { from { opacity:0; } to { opacity:1; } }
+</style>
+</head>
+<body>
+
+<section class="hero">
+  <div class="tetro"></div>
+  <div class="tetro"></div>
+  <div class="tetro"></div>
+  <div class="tetro"></div>
+  <div class="tetro"></div>
+  <div class="tetro"></div>
+  <div class="hero-inner">
+    <p class="hero-label">note 連載小説 全7回完結</p>
+    <h1 class="hero-title">落ちてくる</h1>
+    <p class="hero-en">FALLING — THE STORY OF TETRIS</p>
+    <div class="hero-rule"></div>
+    <p class="hero-copy">
+      <strong>1984年、モスクワ。</strong><br>
+      ソ連の研究者が、昼休みに作ったゲームが、<br>
+      冷戦を越え、国境を越え、<br>
+      世界で最も遊ばれたゲームになった。<br><br>
+      ——<strong>誰も、止められなかった。</strong>
+    </p>
+  </div>
+</section>
+
+<nav class="toc">
+  <a href="#ep1">第1回</a>
+  <a href="#ep2">第2回</a>
+  <a href="#ep3">第3回</a>
+  <a href="#ep4">第4回</a>
+  <a href="#ep5">第5回</a>
+  <a href="#ep6">第6回</a>
+  <a href="#ep7">第7回（完結）</a>
+</nav>
+
+
+<!-- EP1 -->
+<section class="ep" id="ep1">
+  <p class="ep-label">Episode 01</p>
+  <h2 class="ep-title">昼休みの発明</h2>
+  <p class="ep-meta">1984年・モスクワ</p>
+
+  <div class="prose">
+    <p class="lead">
+      アレクセイ・パジトノフは、<br>
+      ゲームを作るつもりはなかった。<br>
+      ただ、<em>暇だった。</em>
+    </p>
+
+    <p>
+      1984年6月。モスクワ。ソビエト連邦科学アカデミーのコンピュータセンター。
+    </p>
+
+    <p>
+      アレクセイ・パジトノフ、二十九歳。人工知能の研究者。仕事の合間に、彼はよくパズルで遊んだ。幼い頃から好きだった「ペントミノ」——五つの正方形を組み合わせたブロックパズル——をコンピュータ上で再現しようとした。
+    </p>
+
+    <p>
+      しかし五種類では複雑すぎた。四つにしよう。四つの正方形からなるブロック——「テトロミノ」——を使えばいい。
+    </p>
+
+    <p>
+      ブロックが上から落ちてくる。隙間なく並べると、その行が消える。消えないと積み上がって、やがて限界が来る——。
+    </p>
+
+    <p>
+      最初のプログラムは、数週間で動いた。
+    </p>
+
+    <div class="scene">＊　　＊　　＊</div>
+
+    <p>
+      パジトノフは同僚に見せた。
+    </p>
+
+    <p>
+      同僚は画面を見て、黙った。そして、プレイし始めた。一時間後、まだやっていた。
+    </p>
+
+    <p>
+      「なんだこれは」
+    </p>
+
+    <p>
+      パジトノフも、うまく説明できなかった。面白い理由が、わからなかった。ただブロックを積むだけのゲームが、なぜここまで<em>止められないのか。</em>
+    </p>
+
+    <div class="scene">＊　　＊　　＊</div>
+
+    <p>
+      プログラムはコピーされ、研究所内に広まった。科学アカデミーのコンピュータが、仕事そっちのけでテトリスに占領された。上司が怒鳴った。それでも誰も止めなかった。
+    </p>
+
+    <p>
+      パジトノフはゲームに名前をつけた。「テトロミノ」と「テニス」を組み合わせた造語——<em>テトリス。</em>
+    </p>
+
+    <p>
+      彼はまだ知らなかった。このゲームが彼の手を離れ、世界中を飛び回ることを。そして彼自身が、長い間、そこから何も得られないことを。
+    </p>
+
+    <p class="cont">── 第2回「鉄のカーテンを越えたブロック」へ続く</p>
+  </div>
+
+  </div>
+</section>
+
+
+<!-- EP2 -->
+<section class="ep" id="ep2">
+  <p class="ep-label">Episode 02</p>
+  <h2 class="ep-title">鉄のカーテンを越えたブロック</h2>
+  <p class="ep-meta">1986〜1988年・ヨーロッパ／世界</p>
+
+  <div class="prose">
+    <p class="lead">
+      ソ連でゲームに著作権はなかった。<br>
+      作ったパジトノフには、<br>
+      何の権利もなかった。<br>
+      ——それでも、ゲームは<em>走り出した。</em>
+    </p>
+
+    <p>
+      テトリスのプログラムは、研究者たちの手でハンガリーに渡った。ハンガリーの会社がライセンスを取り、西側に売った。しかし当時のソ連では、ソフトウェアの著作権はすべて国家に帰属していた。パジトノフには一コペイカも入らなかった。
+    </p>
+
+    <p>
+      1987年、イギリスの会社「Mirrorsoft」がテトリスのライセンスを取得した。翌年にはアメリカでも発売された。
+    </p>
+
+    <p>
+      たちまち、熱狂が広がった。
+    </p>
+
+    <div class="scene">＊　　＊　　＊</div>
+
+    <p>
+      ゲーム業界の人間たちは、テトリスを見て頭を抱えた。
+    </p>
+
+    <p>
+      「なぜ売れるのかわからない」
+    </p>
+
+    <p>
+      キャラクターがいない。ストーリーがない。派手なグラフィックスもない。ただブロックが落ちてくるだけ。<em>それなのに、手が止まらない。</em>
+    </p>
+
+    <p>
+      ある心理学者は後に、テトリスには「ザイガルニク効果」が働いていると説明した。未完成の行が人間の脳に「完成させたい」という強迫観念を生む——。しかしパジトノフ自身はそんな理論を知らずに作っていた。
+    </p>
+
+    <div class="scene">＊　　＊　　＊</div>
+
+    <p>
+      一方、モスクワのパジトノフは、自分のゲームが世界を席巻していることをラジオと噂で知った。
+    </p>
+
+    <p>
+      「どんな気持ちでしたか」と後に記者に聞かれた。
+    </p>
+
+    <p>
+      彼はしばらく考えて、こう答えた。
+    </p>
+
+    <p>
+      「<em>誇らしかった。ただ、それだけです</em>」
+    </p>
+
+    <p>
+      お金の話は、しなかった。
+    </p>
+
+    <p class="cont">── 第3回「任天堂と、運命の出会い」へ続く</p>
+  </div>
+
+  </div>
+</section>
+
+
+<!-- EP3 -->
+<section class="ep" id="ep3">
+  <p class="ep-label">Episode 03</p>
+  <h2 class="ep-title">任天堂と、運命の出会い</h2>
+  <p class="ep-meta">1988〜1989年・京都／モスクワ</p>
+
+  <div class="prose">
+    <p class="lead">
+      山内溥はゲームボーイのために、<br>
+      世界で最も「手が止まらないゲーム」を探していた。<br>
+      それが、<em>モスクワにあった。</em>
+    </p>
+
+    <p>
+      1988年。任天堂は「ゲームボーイ」の発売を翌年に控えていた。携帯型ゲーム機。小さな画面。シンプルな操作——その制約の中で、最も輝くゲームは何か。
+    </p>
+
+    <p>
+      任天堂のライセンス担当、林原——仮名——はヨーロッパで偶然テトリスをプレイした。画面を見た瞬間に確信した。<em>これだ。</em>
+    </p>
+
+    <p>
+      しかしテトリスのライセンス問題は、複雑を極めていた。
+    </p>
+
+    <div class="scene">＊　　＊　　＊</div>
+
+    <p>
+      権利の所在がわからなかった。
+    </p>
+
+    <p>
+      ソ連の国営機関「ELORG」が著作権を持っているはずだが、すでに複数の西側企業が「自分がライセンスを持っている」と主張していた。Mirrorsoft、Atari、そして任天堂——三社が同じゲームの権利を主張して争う、前代未聞の状況になっていた。
+    </p>
+
+    <p>
+      林原はモスクワに飛んだ。
+    </p>
+
+    <div class="scene">＊　　＊　　＊</div>
+
+    <p>
+      交渉の席に、パジトノフもいた。
+    </p>
+
+    <p>
+      二人は通訳を挟んで、長い時間を過ごした。ゲームの話だけでなく、パズルの歴史、数学の美しさ、なぜ人間は積むことに快感を覚えるのか——。
+    </p>
+
+    <p>
+      「任天堂はテトリスを<em>大切にしてくれる</em>と感じた」とパジトノフは後に語っている。
+    </p>
+
+    <p>
+      1989年6月、任天堂はELORGと正式契約を結んだ。ゲームボーイ版テトリスの独占販売権を得た。Mirrorsoft社もAtari社も、怒り狂った。しかし法的には、任天堂が正しかった。
+    </p>
+
+    <p>
+      同年7月、ゲームボーイとテトリスが同時発売された。
+    </p>
+
+    <p>
+      <em>世界が、また止まった。</em>
+    </p>
+
+    <p class="cont">── 第4回「ゲームボーイに乗って、世界へ」へ続く</p>
+  </div>
+
+  </div>
+</section>
+
+
+<!-- EP4 -->
+<section class="ep" id="ep4">
+  <p class="ep-label">Episode 04</p>
+  <h2 class="ep-title">3500万台の沈黙</h2>
+  <p class="ep-meta">1989〜1990年代・世界</p>
+
+  <div class="prose">
+    <p class="lead">
+      ゲームボーイは3500万台売れた。<br>
+      そのほぼすべてに、テトリスがついていた。<br>
+      世界で最も遊ばれたゲームが、<br>
+      ——<em>ここで生まれた。</em>
+    </p>
+
+    <p>
+      ゲームボーイ版テトリスは、社会現象になった。
+    </p>
+
+    <p>
+      電車の中、飛行機の中、授業中、会議中——場所を選ばず人々はテトリスをプレイした。「テトリス効果」という言葉が生まれた。長時間プレイした後、目を閉じると脳がブロックを並べ続ける現象だ。
+    </p>
+
+    <p>
+      スペースシャトルの宇宙飛行士がテトリスをプレイした。湾岸戦争の前線にいたアメリカ兵が、ゲームボーイを持っていた。ソ連崩壊を報道したニュースの背景に、テトリスをプレイする市民が映り込んでいた。
+    </p>
+
+    <div class="scene">＊　　＊　　＊</div>
+
+    <p>
+      しかしパジトノフは、モスクワにいた。
+    </p>
+
+    <p>
+      ソ連が崩壊し、ロシアになっても、著作権は国家機関のものだった。彼には印税も、ライセンス料も入らなかった。世界で最も遊ばれたゲームを作った男が、<em>普通の研究者として暮らしていた。</em>
+    </p>
+
+    <p>
+      記者が「不満はないか」と聞いた。
+    </p>
+
+    <p>
+      パジトノフは笑った。「ゲームは世界中の人を笑顔にしている。それは私が意図したことではないが——<em>私が作ったものだ</em>。それで十分ではないですか」
+    </p>
+
+    <div class="scene">＊　　＊　　＊</div>
+
+    <p>
+      1996年、ようやく転機が訪れた。
+    </p>
+
+    <p>
+      著作権がパジトノフ個人に返還されたのだ。ソ連崩壊から五年。テトリスが世界に出てから十二年。
+    </p>
+
+    <p>
+      彼は友人とThe Tetris Companyを設立した。
+    </p>
+
+    <p>
+      その夜、パジトノフは一人でテトリスをプレイした。何十年ぶりかで、<em>ただ遊ぶために</em>、プレイした。
+    </p>
+
+    <p class="cont">── 第5回「なぜ人間はブロックを積むのか」へ続く</p>
+  </div>
+
+  </div>
+</section>
+
+
+<!-- EP5 -->
+<section class="ep" id="ep5">
+  <p class="ep-label">Episode 05</p>
+  <h2 class="ep-title">なぜ人間はブロックを積むのか</h2>
+  <p class="ep-meta">1990年代〜2000年代・世界</p>
+
+  <div class="prose">
+    <p class="lead">
+      テトリスは四十年間、<br>
+      基本ルールが変わっていない。<br>
+      なぜ飽きないのか——<br>
+      <em>誰も、完全には説明できない。</em>
+    </p>
+
+    <p>
+      1990年代以降、テトリスは世界中の研究者に研究された。
+    </p>
+
+    <p>
+      認知科学者は「空間認識能力を高める」と言った。神経科学者は「テトリスはPTSDの症状を和らげる効果がある可能性がある」と発表した。心理学者はテトリスを「完璧なフロー体験を生み出すゲーム」と分析した。
+    </p>
+
+    <p>
+      それぞれ正しかった。しかし誰も、全体を説明できなかった。
+    </p>
+
+    <div class="scene">＊　　＊　　＊</div>
+
+    <p>
+      パジトノフはこれらの研究を読み、面白がった。しかし彼自身の答えはシンプルだった。
+    </p>
+
+    <p>
+      「人間は、<em>整理したい生き物だ</em>」
+    </p>
+
+    <p>
+      乱雑なブロックを整然と並べること。隙間を埋めること。行を消してスッキリさせること——それは人間が根源的に求める行為だ、と彼は言った。
+    </p>
+
+    <p>
+      「デスクを片付けたいのと同じ。部屋を掃除したいのと同じ。テトリスはその欲求を、純粋に抽出したゲームだ」
+    </p>
+
+    <div class="scene">＊　　＊　　＊</div>
+
+    <p>
+      2006年、テトリスの累計販売数は一億本を超えた。
+    </p>
+
+    <p>
+      スーパーマリオ、ポケモン、グランドセフトオート——どのビッグタイトルも抜かれなかった。
+    </p>
+
+    <p>
+      そして現在、スマートフォン版も合わせると、テトリスの総プレイ回数は<em>数十億回</em>を超えると推定されている。
+    </p>
+
+    <p>
+      昼休みに作られたゲームが、人類史上最も遊ばれたゲームになった。
+    </p>
+
+    <p class="cont">── 第6回「著作権という戦場」へ続く</p>
+  </div>
+
+  </div>
+</section>
+
+
+<!-- EP6 -->
+<section class="ep" id="ep6">
+  <p class="ep-label">Episode 06</p>
+  <h2 class="ep-title">著作権という戦場</h2>
+  <p class="ep-meta">2000年代〜2010年代・世界</p>
+
+  <div class="prose">
+    <p class="lead">
+      テトリスのピースは、七種類。<br>
+      しかし「テトリスに似たゲーム」を作った会社は、<br>
+      数え切れないほどいた。<br>
+      ——The Tetris Companyは、<em>全員と戦った。</em>
+    </p>
+
+    <p>
+      スマートフォン時代に入ると、テトリスの模倣品が溢れた。
+    </p>
+
+    <p>
+      「ブロックを積む」「行が消える」——このゲームメカニクスを使ったアプリが、App Storeに何百本と登場した。中にはテトリスとほぼ同じものもあった。
+    </p>
+
+    <p>
+      The Tetris Companyは次々と訴訟を起こした。
+    </p>
+
+    <div class="scene">＊　　＊　　＊</div>
+
+    <p>
+      ゲーム業界では有名な判決がある。
+    </p>
+
+    <p>
+      2012年、アメリカの裁判所がThe Tetris Companyの主張を認めた。「ゲームのルール自体は保護されないが、<em>その具体的な表現——ピースの形、落下の見た目、消える演出——は著作権で保護される</em>」
+    </p>
+
+    <p>
+      これは画期的だった。「ゲームのアイデアは守れない。しかしゲームの体験は守れる」——テトリス判決は、ゲーム業界全体に影響を与えた。
+    </p>
+
+    <div class="scene">＊　　＊　　＊</div>
+
+    <p>
+      パジトノフはこの戦いを複雑な気持ちで見ていた。
+    </p>
+
+    <p>
+      「テトリスに似たゲームが世界中にある。それは、私のゲームが影響を与えたということだ。誇るべきことかもしれない」
+    </p>
+
+    <p>
+      しかし同時に、こうも言った。
+    </p>
+
+    <p>
+      「<em>テトリスはテトリスでなければならない</em>。似ているが違うものは、テトリスではない。その差を守ることが、私の仕事だと思っている」
+    </p>
+
+    <p class="cont">── 最終回「ブロックは今日も落ちてくる」へ続く</p>
+  </div>
+
+  </div>
+</section>
+
+
+<!-- EP7 FINAL -->
+<section class="ep final" id="ep7">
+  <p class="ep-label">Final Episode 07</p>
+  <h2 class="ep-title">ブロックは今日も落ちてくる</h2>
+  <p class="ep-meta">現在・そしてこれから</p>
+
+  <div class="prose">
+    <p class="lead">
+      1984年から、四十年が経った。<br>
+      テトリスはまだ、落ちてくる。<br>
+      誰かが今この瞬間も、<br>
+      ——<em>ブロックを積んでいる。</em>
+    </p>
+
+    <p>
+      2024年、テトリスは様々な形で生き続けている。
+    </p>
+
+    <p>
+      スマートフォンアプリ、Nintendo Switch、eスポーツ大会——「テトリスワールドチャンピオンシップ」では、世界中のプレイヤーが極限の速度で戦う。トッププレイヤーはブロックが人間の反応速度を超えた速さで落ちてくる中、完璧に積み続ける。
+    </p>
+
+    <p>
+      昼休みに作られたゲームが、競技になった。
+    </p>
+
+    <div class="scene">＊　　＊　　＊</div>
+
+    <p>
+      パジトノフは2024年現在、七十歳近い。アメリカに移住し、The Tetris Companyのアドバイザーとして活動している。
+    </p>
+
+    <p>
+      インタビューでこう聞かれた。「テトリスの何が、これほど長く愛される理由だと思いますか」
+    </p>
+
+    <p>
+      彼は少し笑って、言った。
+    </p>
+
+    <p>
+      「<em>完璧には、永遠になれない。でも、もう少しだけなら、なれる気がする</em>」
+    </p>
+
+    <p>
+      次のブロックが落ちてくるたびに、人間はそう感じる。あと一行。あと一手。あと少しで、全部きれいになる——。
+    </p>
+
+    <div class="scene">＊　　＊　　＊</div>
+
+    <p>
+      テトリスは「会社の物語」としては、異色だ。
+    </p>
+
+    <p>
+      創業者は最初、何も得られなかった。ソ連という体制に権利を奪われ、冷戦という歴史に翻弄された。それでもゲームは走り続けた。誰にも止められなかった。
+    </p>
+
+    <p>
+      なぜか。
+    </p>
+
+    <p>
+      人間が「整理したい生き物」である限り、テトリスは終わらない。
+    </p>
+
+    <p>
+      今夜も、地球のどこかで——スマートフォンを縦に持った誰かが、眠れないまま、<em>ブロックを積んでいる。</em>
+    </p>
+
+    <p style="text-align:center; margin-top:3.5rem; font-family:'Zen Old Mincho',serif; font-size:1.3rem; color:var(--cyan); letter-spacing:0.5em;">
+      ── 了 ──
+    </p>
+  </div>
+
+  </div>
+</section>
+
+
+<footer>
+  <span class="fin">了</span>
+  <p class="fin-sub">
+    落ちてくる — FALLING, THE STORY OF TETRIS —<br>
+    架空の歴史小説 全7回完結<br><br>
+    ※本作は史実をもとにした架空の物語です。<br>
+    登場する人物・描写の一部はフィクションを含みます。
+  </p>
+</footer>
+
+</body>
+</html>
